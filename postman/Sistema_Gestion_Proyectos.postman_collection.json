@@ -1,0 +1,434 @@
+{
+  "info": {
+    "name": "Sistema de Gestion de Proyectos - Microservicios",
+    "description": "Coleccion de pruebas para la arquitectura de microservicios (Eureka, Config Server, API Gateway, ms-usuarios, ms-proyectos, ms-tareas). Todas las peticiones de negocio se realizan a traves del API Gateway (puerto 8080).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "gateway_url", "value": "http://localhost:8080", "type": "string" },
+    { "key": "eureka_url", "value": "http://localhost:8761", "type": "string" },
+    { "key": "config_url", "value": "http://localhost:8888", "type": "string" },
+    { "key": "usuarios_url", "value": "http://localhost:8081", "type": "string" },
+    { "key": "proyectos_url", "value": "http://localhost:8082", "type": "string" },
+    { "key": "tareas_url", "value": "http://localhost:8083", "type": "string" },
+    { "key": "usuario_id", "value": "1", "type": "string" },
+    { "key": "proyecto_id", "value": "1", "type": "string" },
+    { "key": "tarea_id", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "00 - Infraestructura",
+      "item": [
+        {
+          "name": "Config Server - Config de ms-usuarios",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{config_url}}/ms-usuarios/default", "host": ["{{config_url}}"], "path": ["ms-usuarios", "default"] },
+            "description": "Verifica que el Config Server expone la configuracion centralizada del microservicio de usuarios."
+          }
+        },
+        {
+          "name": "Eureka - Listar servicios registrados (JSON)",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "Accept", "value": "application/json" } ],
+            "url": { "raw": "{{eureka_url}}/eureka/apps", "host": ["{{eureka_url}}"], "path": ["eureka", "apps"] },
+            "description": "Confirma el registro automatico de config-server, api-gateway, ms-usuarios, ms-proyectos y ms-tareas en Eureka."
+          }
+        },
+        {
+          "name": "Gateway - Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{gateway_url}}/actuator/health", "host": ["{{gateway_url}}"], "path": ["actuator", "health"] }
+          }
+        },
+        {
+          "name": "ms-usuarios - Actuator Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{usuarios_url}}/actuator/health", "host": ["{{usuarios_url}}"], "path": ["actuator", "health"] }
+          }
+        },
+        {
+          "name": "ms-usuarios - Actuator Info",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{usuarios_url}}/actuator/info", "host": ["{{usuarios_url}}"], "path": ["actuator", "info"] }
+          }
+        },
+        {
+          "name": "ms-usuarios - Actuator Metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{usuarios_url}}/actuator/metrics", "host": ["{{usuarios_url}}"], "path": ["actuator", "metrics"] }
+          }
+        },
+        {
+          "name": "ms-proyectos - Actuator Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{proyectos_url}}/actuator/health", "host": ["{{proyectos_url}}"], "path": ["actuator", "health"] }
+          }
+        },
+        {
+          "name": "ms-tareas - Actuator Health (incluye estado de Circuit Breaker)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{tareas_url}}/actuator/health", "host": ["{{tareas_url}}"], "path": ["actuator", "health"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 - CRUD Usuarios (via Gateway)",
+      "item": [
+        {
+          "name": "Listar usuarios",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta es un arreglo', () => Array.isArray(pm.response.json()));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{gateway_url}}/api/usuarios", "host": ["{{gateway_url}}"], "path": ["api", "usuarios"] }
+          }
+        },
+        {
+          "name": "Crear usuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const jsonData = pm.response.json();",
+                  "pm.collectionVariables.set('usuario_id', jsonData.id);",
+                  "pm.test('Usuario tiene id', () => pm.expect(jsonData.id).to.exist);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Maria Fernandez\",\n  \"email\": \"maria.fernandez@empresa.com\",\n  \"rol\": \"DESARROLLADOR\"\n}"
+            },
+            "url": { "raw": "{{gateway_url}}/api/usuarios", "host": ["{{gateway_url}}"], "path": ["api", "usuarios"] }
+          }
+        },
+        {
+          "name": "Buscar usuario por ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('El id coincide', () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('usuario_id'))));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{gateway_url}}/api/usuarios/{{usuario_id}}", "host": ["{{gateway_url}}"], "path": ["api", "usuarios", "{{usuario_id}}"] }
+          }
+        },
+        {
+          "name": "Actualizar usuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Nombre actualizado', () => pm.expect(pm.response.json().nombre).to.eql('Maria Fernandez Lopez'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Maria Fernandez Lopez\",\n  \"email\": \"maria.fernandez@empresa.com\",\n  \"rol\": \"LIDER_TECNICO\"\n}"
+            },
+            "url": { "raw": "{{gateway_url}}/api/usuarios/{{usuario_id}}", "host": ["{{gateway_url}}"], "path": ["api", "usuarios", "{{usuario_id}}"] }
+          }
+        },
+        {
+          "name": "Eliminar usuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 204', () => pm.response.to.have.status(204));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{gateway_url}}/api/usuarios/{{usuario_id}}", "host": ["{{gateway_url}}"], "path": ["api", "usuarios", "{{usuario_id}}"] },
+            "description": "Nota: ejecutar de ultimo. Para las pruebas de Tareas se recomienda usar usuario_id=1 (precargado por el script SQL)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - CRUD Proyectos (via Gateway)",
+      "item": [
+        {
+          "name": "Crear proyecto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const jsonData = pm.response.json();",
+                  "pm.collectionVariables.set('proyecto_id', jsonData.id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Sistema de Gestion de Proyectos\",\n  \"descripcion\": \"Proyecto academico de arquitectura de microservicios\",\n  \"fechaInicio\": \"2026-07-05\",\n  \"estado\": \"EN_CURSO\"\n}"
+            },
+            "url": { "raw": "{{gateway_url}}/api/proyectos", "host": ["{{gateway_url}}"], "path": ["api", "proyectos"] }
+          }
+        },
+        {
+          "name": "Listar proyectos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta es un arreglo', () => Array.isArray(pm.response.json()));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{gateway_url}}/api/proyectos", "host": ["{{gateway_url}}"], "path": ["api", "proyectos"] }
+          }
+        },
+        {
+          "name": "Buscar proyecto por ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('El id coincide', () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('proyecto_id'))));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{gateway_url}}/api/proyectos/{{proyecto_id}}", "host": ["{{gateway_url}}"], "path": ["api", "proyectos", "{{proyecto_id}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - CRUD Tareas + Comunicacion entre microservicios",
+      "item": [
+        {
+          "name": "Crear tarea valida (valida usuario y proyecto via Feign/Eureka)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const jsonData = pm.response.json();",
+                  "pm.collectionVariables.set('tarea_id', jsonData.id);",
+                  "pm.test('Tarea creada con estado PENDIENTE', () => pm.expect(jsonData.estado).to.eql('PENDIENTE'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Configurar Docker Compose\",\n  \"descripcion\": \"Levantar toda la arquitectura con un unico archivo docker-compose.yml\",\n  \"proyectoId\": {{proyecto_id}},\n  \"usuarioId\": {{usuario_id}}\n}"
+            },
+            "url": { "raw": "{{gateway_url}}/api/tareas", "host": ["{{gateway_url}}"], "path": ["api", "tareas"] },
+            "description": "ms-tareas llama internamente (Feign + Eureka) a ms-usuarios y ms-proyectos para confirmar que el usuario y el proyecto existen antes de guardar la tarea."
+          }
+        },
+        {
+          "name": "Crear tarea invalida (usuario inexistente -> 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400 por regla de negocio', () => pm.response.to.have.status(400));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Tarea con usuario inexistente\",\n  \"descripcion\": \"Debe fallar la validacion cruzada\",\n  \"proyectoId\": {{proyecto_id}},\n  \"usuarioId\": 99999\n}"
+            },
+            "url": { "raw": "{{gateway_url}}/api/tareas", "host": ["{{gateway_url}}"], "path": ["api", "tareas"] }
+          }
+        },
+        {
+          "name": "Listar tareas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta es un arreglo', () => Array.isArray(pm.response.json()));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{gateway_url}}/api/tareas", "host": ["{{gateway_url}}"], "path": ["api", "tareas"] }
+          }
+        },
+        {
+          "name": "Cambiar estado de tarea a COMPLETADA",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Estado actualizado a COMPLETADA', () => pm.expect(pm.response.json().estado).to.eql('COMPLETADA'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"COMPLETADA\"\n}"
+            },
+            "url": { "raw": "{{gateway_url}}/api/tareas/{{tarea_id}}/estado", "host": ["{{gateway_url}}"], "path": ["api", "tareas", "{{tarea_id}}", "estado"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Prueba de Resiliencia (Circuit Breaker + Retry)",
+      "item": [
+        {
+          "name": "1. Detener ms-usuarios antes de esta prueba (docker stop ms-usuarios)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{gateway_url}}/actuator/health", "host": ["{{gateway_url}}"], "path": ["actuator", "health"] },
+            "description": "Paso manual: ejecutar 'docker stop ms-usuarios' en la terminal antes de correr la siguiente peticion, para forzar la apertura del Circuit Breaker."
+          }
+        },
+        {
+          "name": "2. Crear tarea con ms-usuarios caido (debe responder mensaje alternativo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400 - mensaje de servicio no disponible', () => pm.response.to.have.status(400));",
+                  "pm.test('Contiene mensaje alternativo del Circuit Breaker', () => {",
+                  "  const jsonData = pm.response.json();",
+                  "  pm.expect(jsonData.mensaje).to.include('No fue posible consultar el servicio');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Tarea con ms-usuarios caido\",\n  \"descripcion\": \"Debe activar Retry y luego el Circuit Breaker con mensaje alternativo\",\n  \"proyectoId\": {{proyecto_id}},\n  \"usuarioId\": {{usuario_id}}\n}"
+            },
+            "url": { "raw": "{{gateway_url}}/api/tareas", "host": ["{{gateway_url}}"], "path": ["api", "tareas"] }
+          }
+        },
+        {
+          "name": "3. Verificar estado del Circuit Breaker (OPEN)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{tareas_url}}/actuator/health", "host": ["{{tareas_url}}"], "path": ["actuator", "health"] },
+            "description": "Debe mostrar el componente circuitBreakers con el estado del breaker 'usuariosService' en OPEN."
+          }
+        },
+        {
+          "name": "4. Reiniciar ms-usuarios (docker start ms-usuarios) y repetir creacion",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{usuarios_url}}/actuator/health", "host": ["{{usuarios_url}}"], "path": ["actuator", "health"] },
+            "description": "Paso manual: ejecutar 'docker start ms-usuarios', esperar el wait-duration-in-open-state (10s) y volver a intentar la creacion de la tarea; el circuito debe pasar a HALF_OPEN y luego CLOSED."
+          }
+        }
+      ]
+    }
+  ]
+}
